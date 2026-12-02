@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABot Client</title>
+<style>
+  :root { --text-color: #1c2b26; --font-family: Roboto, Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: var(--font-family); background: #f4fbf8; color: var(--text-color); display: flex; flex-direction: column; }
+  header { background: #7fd8c1; padding: 16px 20px; font-size: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: #1c2b26; }
+  .controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .opts { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .opts select { padding: 6px 8px; border: 1px solid #b9d9cf; border-radius: 6px; background: #fff; font-size: 14px; color: #1c2b26; }
+  .opts input[type="color"] { width: 36px; height: 32px; padding: 0; border: 1px solid #b9d9cf; border-radius: 6px; background: #fff; cursor: pointer; }
+  .opts input[type="color"][hidden] { display: none; }
+  #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 75%; padding: 10px 14px; border-radius: 14px; line-height: 1.4; word-wrap: break-word; }
+  .me { align-self: flex-end; background: #d6ebe4; }
+  .bot { align-self: flex-start; background: #fff; border: 1px solid #d6ebe4; }
+  .err { align-self: flex-start; color: #a33; }
+  #bar { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #d6ebe4; background: #fff; }
+  #text { flex: 1; padding: 12px; border: 1px solid #b9d9cf; border-radius: 6px; font-size: 16px; color: var(--text-color); font-family: var(--font-family); }
+  #send { border: 0; background: transparent; font-size: 24px; color: #2a8f75; cursor: pointer; padding: 0 12px; }
+  #text:focus-visible, #send:focus-visible, .opts select:focus-visible, .opts input:focus-visible { outline: 2px solid #2a8f75; }
+</style>
+</head>
+<body>
+<header>
+  <span>ABot Chat Client</span>
+  <div class="controls">
+  <label class="opts">
+    <span>Jenis font:</span>
+    <select id="fontSelect" aria-label="Pilih jenis font">
+      <option value="default">Default (Roboto)</option>
+      <option value="arial">Arial</option>
+      <option value="verdana">Verdana</option>
+      <option value="trebuchet">Trebuchet MS</option>
+      <option value="georgia">Georgia (serif)</option>
+      <option value="times">Times New Roman</option>
+      <option value="courier">Courier New (mono)</option>
+      <option value="comic">Comic Sans MS</option>
+    </select>
+  </label>
+  <label class="opts">
+    <span>Warna huruf:</span>
+    <select id="colorSelect" aria-label="Pilih warna huruf">
+      <option value="#1c2b26">Default</option>
+      <option value="#000000">Hitam</option>
+      <option value="#1d4ed8">Biru</option>
+      <option value="#15803d">Hijau</option>
+      <option value="#b91c1c">Merah</option>
+      <option value="#7e22ce">Ungu</option>
+      <option value="#c2410c">Oranye</option>
+      <option value="custom">Kustom…</option>
+    </select>
+    <input type="color" id="colorPicker" value="#1c2b26" aria-label="Pilih warna kustom" hidden>
+  </label>
+  </div>
+</header>
+<div id="chat"></div>
+<div id="bar">
+  <input id="text" placeholder="Tulis pesan..." autocomplete="off">
+  <button id="send" aria-label="Kirim">&#10148;</button>
+</div>
+<script>
+  const API_URL = "http://127.0.0.1:3000/";
+  const API_KEY = "qna-st407";
+  const chat = document.getElementById("chat");
+  const text = document.getElementById("text");
+  const colorSelect = document.getElementById("colorSelect");
+  const colorPicker = document.getElementById("colorPicker");
+  const STORAGE_KEY = "abot-text-color";
+
+  function applyColor(color) {
+    document.documentElement.style.setProperty("--text-color", color);
+  }
+
+  function saveColor(color) {
+    try { localStorage.setItem(STORAGE_KEY, color); } catch (e) {}
+  }
+
+  function loadColor() {
+    let saved = null;
+    try { saved = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    if (!saved) return;
+    applyColor(saved);
+    const preset = Array.from(colorSelect.options).find(o => o.value === saved);
+    if (preset) {
+      colorSelect.value = saved;
+    } else {
+      colorSelect.value = "custom";
+      colorPicker.hidden = false;
+      colorPicker.value = saved;
+    }
+  }
+
+  colorSelect.addEventListener("change", () => {
+    if (colorSelect.value === "custom") {
+      colorPicker.hidden = false;
+      applyColor(colorPicker.value);
+      saveColor(colorPicker.value);
+    } else {
+      colorPicker.hidden = true;
+      applyColor(colorSelect.value);
+      saveColor(colorSelect.value);
+    }
+  });
+
+  colorPicker.addEventListener("input", () => {
+    applyColor(colorPicker.value);
+    saveColor(colorPicker.value);
+  });
+
+  loadColor();
+
+  const fontSelect = document.getElementById("fontSelect");
+  const FONT_KEY = "abot-font";
+  const FONTS = {
+    default: "Roboto, Arial, sans-serif",
+    arial: "Arial, Helvetica, sans-serif",
+    verdana: "Verdana, Geneva, sans-serif",
+    trebuchet: "'Trebuchet MS', Helvetica, sans-serif",
+    georgia: "Georgia, 'Times New Roman', serif",
+    times: "'Times New Roman', Times, serif",
+    courier: "'Courier New', Courier, monospace",
+    comic: "'Comic Sans MS', 'Comic Sans', cursive"
+  };
+
+  function applyFont(key) {
+    document.documentElement.style.setProperty("--font-family", FONTS[key] || FONTS.default);
+  }
+
+  fontSelect.addEventListener("change", () => {
+    applyFont(fontSelect.value);
+    try { localStorage.setItem(FONT_KEY, fontSelect.value); } catch (e) {}
+  });
+
+  (function loadFont() {
+    let saved = null;
+    try { saved = localStorage.getItem(FONT_KEY); } catch (e) {}
+    if (saved && FONTS[saved]) {
+      fontSelect.value = saved;
+      applyFont(saved);
+    }
+  })();
+
+  function add(cls, content) {
+    const d = document.createElement("div");
+    d.className = "msg " + cls;
+    d.textContent = content;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  async function send() {
+    const input = text.value.trim();
+    if (!input) return;
+    add("me", input);
+    text.value = "";
+    try {
+      const url = API_URL + "?key=" + encodeURIComponent(API_KEY) + "&input=" + encodeURIComponent(input);
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data.message === "OK") add("bot", data.response);
+      else add("err", data.message);
+    } catch (e) {
+      add("err", "Tidak bisa terhubung ke server. Pastikan php -S 127.0.0.1:3000 masih jalan.");
+    }
+  }
+
+  document.getElementById("send").onclick = send;
+  text.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+</script>
+</body>
+</html>
